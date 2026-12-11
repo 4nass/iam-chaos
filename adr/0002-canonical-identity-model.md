@@ -34,9 +34,20 @@ credential_profile
 metadata
 ~~~
 
-The model will be validated with Pydantic.
+## Current offline model
 
-## Important rules
+The offline engine uses Python dataclasses, with validation in the YAML loader
+and the lifecycle state machine. An email has `value`, `primary`, and
+`verified`. The credential profiles accepted by YAML v1 are
+`known_password`, `force_reset`, and `expired`. The state machine uses
+`ACTIVE`, `DISABLED`, and `DELETED`.
+
+Generation stores the username and its comparison form. The comparison form
+uses NFC normalization, trims surrounding whitespace, and folds case. See the
+[YAML v1 reference](../docs/scenario-yaml-v1.md) for input fields and the files
+that contain generated identities.
+
+## Design rules for future adapters
 
 ### Usernames
 
@@ -46,7 +57,8 @@ The model stores three values:
 - normalized_username: the canonical normalized value;
 - target_username: the value produced by a target-specific policy.
 
-Normalization policy must be explicit. NFC normalization and case folding must not be silently applied by the generator.
+Normalization policy must be explicit. Target adapters can apply their own
+policies when mapping the canonical identity.
 
 ### Emails
 

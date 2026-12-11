@@ -5,9 +5,22 @@
 
 ## Context
 
-IAM recipe tests must be useful to developers, testers, and CI/CD pipelines. A console log alone is not enough to explain which identity, event, mutation, or target response caused a failure.
+IAM acceptance tests must be useful to developers, testers, and CI/CD
+pipelines. A console log alone cannot show which identity, event, mutation,
+or target response caused a failure.
 
-## Decision
+## Current offline reporting
+
+The offline runner produces `payloads.json`, `events.json`, and
+`report.json`. The report schema is `iam-chaos.report/v1`. Its assertions
+compare the outcome and resulting state from the logical and delivery
+simulations. See the [YAML v1 report reference](../docs/scenario-yaml-v1.md#json-artifacts).
+
+The CLI uses exit codes 0 for success, 1 for assertion mismatches, and 2 for
+invalid input. With `--allow-failures`, a completed run with assertion
+mismatches exits 0 and keeps those mismatches in the JSON report.
+
+## Decision for target execution and additional formats
 
 Every run will produce a report containing:
 
@@ -33,9 +46,9 @@ JUnit XML  CI test result integration
 HTML       human-readable investigation report
 ~~~
 
-## Exit codes
+## Planned exit codes for target execution
 
-The CLI will use stable exit codes:
+The target execution design extends the offline exit codes:
 
 ~~~text
 0  all assertions passed

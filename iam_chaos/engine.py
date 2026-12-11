@@ -90,37 +90,21 @@ class ScenarioEngine:
         return copy.deepcopy(expected)
 
     @staticmethod
-    def _reorder_out_of_order(events: List[Dict[str, Any]]) -> None:
-        marked = [
-            event
-            for event in events
-            if "out_of_order" in event.get("mutations", [])
-            and not event.get("replayed_from")
-        ]
-        for event in sorted(marked, key=lambda item: item["logical_sequence"]):
-            current_position = next(
-                index
-                for index, item in enumerate(events)
-                if item["event_id"] == event["event_id"]
-            )
-            candidates = [
-                (index, item)
-                for index, item in enumerate(events)
-                if item.get("identity_id") == event.get("identity_id")
-                and item.get("logical_sequence", -1)
-                < event["logical_sequence"]
-                and not item.get("replayed_from")
-            ]
-            if not candidates:
-                continue
-            previous_position = max(
-                candidates, key=lambda item: item[1]["logical_sequence"]
-            )[0]
-            if previous_position < current_position:
-                events[previous_position], events[current_position] = (
-                    events[current_position],
-                    events[previous_position],
+    def _reorder_out_of_order(events: List[Dict[str, Any]]) -> int:
+        # Swaps only move the current original into the prefix already visited.
+        previous_positions: Dict[str, int] = {}
+        reordered = 0
+        for position, event in enumerate(events):
+            identity_id = event["identity_id"]
+            previous_position = previous_positions.get(identity_id)
+            if previous_position is not None and "out_of_order" in event["delivery_faults"]:
+                events[position], events[previous_position] = (
+                    events[previous_position], event,
                 )
+                position = previous_position
+                reordered += 1
+            previous_positions[identity_id] = position
+        return reordered
 
     def run(
         self,
@@ -177,9 +161,11 @@ class ScenarioEngine:
                 logical_events.append(event)
 
         delivery_events: List[Dict[str, Any]] = []
-        for event in logical_events:
+        originals = list(logical_events)
+        reordered_count = self._reorder_out_of_order(originals)
+        for event in originals:
             delivery_events.append(event)
-            if "event_replay" in event.get("mutations", []):
+            if "event_replay" in event["delivery_faults"]:
                 replay = copy.deepcopy(event)
                 replay["event_id"] = self._event_id(
                     effective_seed,
@@ -191,8 +177,6 @@ class ScenarioEngine:
                 replay["delivery_faults"] = ["event_replay"]
                 replay["expected"] = self._replay_expected(event["expected"])
                 delivery_events.append(replay)
-
-        self._reorder_out_of_order(delivery_events)
 
         actual_machine = IdentityStateMachine()
         assertions: List[Dict[str, Any]] = []
@@ -240,7 +224,8 @@ class ScenarioEngine:
                 "out_of_order_events": sum(
                     1
                     for event in delivery_events
-                    if "out_of_order" in event.get("mutations", [])
+                    if "out_of_order" in event["mutations"]
                 ),
+                "reordered_events": reordered_count,
             },
         )

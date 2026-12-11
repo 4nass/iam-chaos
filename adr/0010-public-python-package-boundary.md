@@ -1,4 +1,4 @@
-# ADR-0010: Separate the CLI internals from the future public Python library
+# ADR-0010: Separate the CLI internals from the public Python library
 
 - Status: Accepted
 - Date: 2026-08-20
@@ -6,16 +6,15 @@
 
 ## Context
 
-IAMChaos has two planned ways to be used:
+IAMChaos has two supported interfaces.
 
 1. The main interface is a command-line tool driven by YAML scenario files.
-2. Teams may later import IAMChaos as a test library in their Pytest suites.
+2. Teams can import IAMChaos as a Python library in their pytest suites.
 
 The current repository still contains the first-generation identity generator
 and CLI. Its folders are implementation details and are not a stable Python
-API. Moving them under the future public package name too early would make an
-unfinished API look supported and would couple the CLI layout to the library
-contract.
+API. The public library exposes the scenario engine. The legacy generator and
+converter remain repository commands with their own modules.
 
 ## Decision
 
@@ -26,28 +25,26 @@ We reserve the following public names:
 | GitHub repository | `iam-chaos` |
 | PyPI distribution | `iam-chaos` |
 | CLI command | `iam-chaos` |
-| Future Python import namespace | `iam_chaos` |
+| Python import namespace | `iam_chaos` |
 | Product and README title | `IAMChaos` |
 
-The current CLI keeps its internal entry point and folders. Those internals
-must not be treated as public imports. The future library will expose its API
-from `iam_chaos`, for example:
+The installed `iam-chaos` command calls the internal `scenario_cli` module.
+Python callers import the public library from `iam_chaos`.
 
 ```python
-from iam_chaos.engine import ScenarioEngine
+from iam_chaos import ScenarioEngine
 from iam_chaos.mutators import UnicodeMutator
 ```
 
-This ADR defines the namespace and the boundary. The current scenario-engine
-implementation lives in `iam_chaos`; the legacy CLI folders are not moved
-under that namespace.
+The CLI and Python library use the same scenario engine. See the
+[Python library example](../README.md#python-library-api).
 
 ## Consequences
 
 ### Positive
 
 - Users get one stable CLI name: `iam-chaos`.
-- The future PyPI library has a clear import contract: `iam_chaos`.
+- Python callers use the public import namespace `iam_chaos`.
 - CLI refactoring can continue without accidentally promising a public API.
 - The public API can be designed around the scenario engine rather than the
   legacy identity generator modules.

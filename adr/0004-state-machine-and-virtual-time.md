@@ -13,33 +13,20 @@ A simple linear pipeline cannot express these cases well.
 
 The engine will use an identity state machine.
 
-The state machine owns the expected state. It receives commands and produces lifecycle events.
+The state machine evaluates lifecycle events. The offline runner computes the
+expected state in logical order and the actual state in delivery order.
 
-Example states:
+YAML v1 supports the actions `create`, `update`, `disable`, `enable`, and
+`delete`. The implemented states are `ACTIVE`, `DISABLED`, and `DELETED`.
+See the [YAML v1 event reference](../docs/scenario-yaml-v1.md#steps-and-events).
 
-~~~text
-PENDING
-ACTIVE
-DISABLED
-DELETED
-QUARANTINED
-~~~
+Rejected events stay in the report and leave the identity's state unchanged.
+If no identity exists at the time of evaluation, the state is `null`.
 
-Example events:
+## Event envelope design
 
-~~~text
-CREATE
-UPDATE
-DISABLE
-RESTORE
-DELETE
-~~~
-
-An invalid event is still recorded as a test event. It must not silently change the expected state. This lets the test compare the target state with the correct expected state after an invalid operation.
-
-## Event envelope
-
-Every event contains:
+The original design proposed the fields below. For the current JSON fields,
+see the [artifact reference](../docs/scenario-yaml-v1.md#json-artifacts).
 
 ~~~text
 event_id
@@ -57,15 +44,20 @@ applied_mutations[]
 
 The engine will use a virtual clock for offline tests and controlled test environments.
 
-The scenario can express:
+In this YAML v1 fragment, `at` gives the elapsed time from the start.
 
-~~~text
-T+0 ms
-T+5 seconds
-T+15 minutes
+~~~yaml
+steps:
+  - action: create
+    at: 0s
+  - action: disable
+    at: 5s
+  - action: enable
+    at: 15m
 ~~~
 
-The virtual clock is required for testing token expiration, retry windows, session locks, delayed events, and inactivity policies.
+The virtual clock also supports the design for future tests of expiration,
+retry windows, session locks, and inactivity policies.
 
 For real SaaS targets, the tool will record the planned logical time and the actual wall-clock time. Real execution is not assumed to be perfectly deterministic.
 
@@ -76,7 +68,7 @@ Positive consequences:
 - Lifecycle and mutation timing are explicit.
 - Out-of-order and replay tests are first-class scenarios.
 - Expected state is independent from the target IAM response.
-- Expiration and retry windows can be tested offline.
+- A future runner can use virtual time to test expiration and retry windows.
 
 Costs:
 

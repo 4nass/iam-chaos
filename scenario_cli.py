@@ -7,6 +7,8 @@ from typing import List, Optional
 
 from iam_chaos.engine import ScenarioEngine
 from iam_chaos.reporting import write_artifacts
+from iam_chaos.spec import ScenarioSpecError, load_scenario, validate_seed
+
 
 def parse_seed(value: str):
     try:
@@ -15,13 +17,17 @@ def parse_seed(value: str):
         return value
 
 
-
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="iam-chaos",
         description="Run deterministic IAM lifecycle scenarios offline",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
+    validate_parser = subparsers.add_parser(
+        "validate", help="check a YAML scenario without running it"
+    )
+    validate_parser.add_argument("scenario", type=Path, help="versioned YAML scenario file")
+
     run_parser = subparsers.add_parser(
         "run", help="execute a versioned YAML scenario offline"
     )
@@ -46,8 +52,18 @@ def build_parser() -> argparse.ArgumentParser:
 
 
 def main(argv: Optional[List[str]] = None) -> int:
-    args = build_parser().parse_args(argv)
-    report = ScenarioEngine(seed=args.seed).run(args.scenario)
+    parser = build_parser()
+    args = parser.parse_args(argv)
+    try:
+        spec = load_scenario(args.scenario)
+        if args.command == "validate":
+            print(f"Valid scenario (YAML v{spec.version}): {spec.name}")
+            return 0
+        seed = None if args.seed is None else validate_seed(args.seed)
+        report = ScenarioEngine(seed=seed).run(spec)
+    except ScenarioSpecError as exc:
+        parser.error(str(exc))
+
     paths = write_artifacts(report, args.output_dir)
     print(json.dumps(report.summary, indent=2, sort_keys=True))
     for name, path in paths.items():

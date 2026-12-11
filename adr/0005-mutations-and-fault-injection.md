@@ -11,7 +11,10 @@ If all of these are called an edge case without a category, reports become diffi
 
 ## Decision
 
-The tool will use three mutation categories.
+The design uses three mutation categories. The catalogs below include
+proposals for later milestones. See the
+[YAML v1 mutation reference](../docs/scenario-yaml-v1.md#mutations) for the
+accepted names and parameters in the offline runner.
 
 ### Data mutations
 
@@ -63,19 +66,21 @@ concurrent_patch
 
 ## Scenario timing
 
-Mutations can be applied at a specific step or logical time:
+In YAML v1, use `action` for the lifecycle operation and `mutations` for both
+payload changes and delivery faults. This fragment places the update and its
+replay at five seconds of virtual time.
 
 ~~~yaml
 steps:
-  - at: 0s
-    event: CREATE
-    mutations: [valid_create]
-  - at: 5s
-    event: UPDATE
-    mutations: [invalid_email]
-  - at: 6s
-    delivery: [duplicate_event, delayed_event]
+  - action: create
+    at: 0s
+  - action: update
+    at: 5s
+    mutations: [invalid_email, event_replay]
 ~~~
+
+See the [complete composition example](../examples/scenarios/composed-mutations.yaml)
+for a runnable scenario with several mutations on one step.
 
 ## Consequences
 

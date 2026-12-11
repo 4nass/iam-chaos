@@ -2,6 +2,7 @@
 
 import json
 import unicodedata
+from pathlib import Path
 
 import pytest
 
@@ -165,6 +166,120 @@ def test_out_of_order_event_is_visible_as_expected_actual_mismatch():
     assert report.events[0]["expected"]["outcome"] == "accepted"
     assert report.events[0]["actual"]["outcome"] == "identity_not_found"
     assert report.assertions[0]["passed"] is False
+
+
+def test_composed_mutations_preserve_missing_field_and_replay_its_rejection():
+    scenario = (
+        Path(__file__).resolve().parents[1] / "examples/scenarios/composed-mutations.yaml"
+    )
+    engine = ScenarioEngine()
+    report = engine.run(scenario)
+    _, update, replay = report.events
+
+    assert report.to_dict() == engine.run(scenario).to_dict()
+    assert "username" not in update["payload"]
+    assert update["payload"]["emails"][0]["value"] == "not-an-email"
+    assert update["payload"]["metadata"]["applied_mutations"] == [
+        "missing_required_field:username", "unicode_nfc_nfd_nfd", "invalid_email",
+    ]
+    assert replay["replayed_from"] == update["event_id"]
+    assert replay["payload"] == update["payload"]
+    for event in (update, replay):
+        assert event["actual"]["outcome"] == "invalid_payload"
+        assert event["actual"]["reason"] == "missing_required_field:username"
+    assert report.summary["failed"] == 0
+
+
+def test_reordered_events_keep_each_replay_after_its_original():
+    scenario = """
+version: 1
+seed: 42
+identities: {count: 1}
+steps:
+  - action: create
+    mutations: [event_replay]
+  - action: update
+    mutations: [out_of_order, event_replay]
+"""
+    report = ScenarioEngine().run(scenario)
+    update, update_replay, create, create_replay = report.events
+
+    assert update["action"] == "update"
+    assert update_replay["replayed_from"] == update["event_id"]
+    assert create["action"] == "create"
+    assert create_replay["replayed_from"] == create["event_id"]
+    assert create_replay["actual"]["outcome"] == "idempotent"
+    assert report.summary["replayed_events"] == 2
+    assert report.summary["out_of_order_events"] == 2
+    assert report.summary["reordered_events"] == 1
+
+
+def test_out_of_order_without_a_predecessor_does_not_count_as_reordered():
+    scenario = base_scenario()
+    scenario["identities"]["count"] = 1
+    scenario["steps"][0]["mutations"] = ["out_of_order"]
+
+    report = ScenarioEngine().run(scenario)
+
+    assert report.events[0]["mutations"] == ["out_of_order"]
+    assert report.events[0]["delivery_faults"] == ["out_of_order"]
+    assert report.summary["out_of_order_events"] == 1
+    assert report.summary["reordered_events"] == 0
+
+
+def test_rejected_update_reports_the_state_it_leaves_unchanged():
+    scenario = """
+version: 1
+seed: 42
+identities: {count: 1}
+steps:
+  - action: create
+  - action: update
+    mutations: [invalid_email, out_of_order]
+"""
+    report = ScenarioEngine().run(scenario)
+    update = report.events[0]
+
+    assert update["expected"]["outcome"] == update["actual"]["outcome"] == "invalid_payload"
+    assert update["expected"]["state_after"] == "ACTIVE"
+    assert update["actual"]["state_after"] is None
+    assert report.assertions[0]["passed"] is False
+
+
+def test_invalid_email_can_append_contiguous_slots_after_removing_emails():
+    scenario = """
+version: 1
+seed: 42
+identities: {count: 1}
+steps:
+  - action: create
+    mutations:
+      - {type: missing_required_field, field: emails}
+      - {type: invalid_email, index: 0, value: first-invalid}
+      - {type: invalid_email, index: 1, value: second-invalid}
+"""
+    event = ScenarioEngine().run(scenario).events[0]
+
+    assert [email["value"] for email in event["payload"]["emails"]] == [
+        "first-invalid", "second-invalid",
+    ]
+
+
+def test_offline_validation_rejects_an_email_with_a_trailing_newline():
+    scenario = base_scenario()
+    scenario["steps"][0]["mutations"] = [
+        {"type": "invalid_email", "value": "user@example.test\n"},
+    ]
+
+    event = ScenarioEngine().run(scenario).events[0]
+
+    assert event["actual"]["reason"] == "invalid_email"
+
+
+def test_library_preserves_seed_override():
+    report = ScenarioEngine(seed="").run(base_scenario())
+
+    assert report.seed == ""
 
 
 def test_json_artifacts_are_written(tmp_path):
