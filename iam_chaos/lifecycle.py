@@ -2,12 +2,12 @@
 
 import re
 from dataclasses import dataclass
-from typing import Any, Dict, Optional
+from typing import Any, Dict, Optional, Tuple
 
 from .model import LifecycleState, normalize_username
 
 
-_EMAIL_RE = re.compile(r"^[^@\s]+@[^@\s]+\.[^@\s]+$")
+_EMAIL_RE = re.compile(r"[^@\s]+@[^@\s]+\.[^@\s]+")
 
 
 @dataclass
@@ -66,53 +66,39 @@ class IdentityStateMachine:
             reason=reason,
         )
 
-    def _validate_payload(
+    def _payload_error(
         self, payload: Dict[str, Any], identity_id: str
-    ) -> Optional[TransitionResult]:
+    ) -> Optional[Tuple[str, str]]:
         required = ("id", "external_id", "username", "emails", "name")
         for field_name in required:
             if field_name not in payload:
-                return self._result(
-                    False,
-                    "invalid_payload",
-                    None,
-                    None,
-                    "missing_required_field:{}".format(field_name),
-                )
+                return "invalid_payload", f"missing_required_field:{field_name}"
         if payload.get("id") != identity_id:
-            return self._result(False, "invalid_payload", None, None, "id_mismatch")
+            return "invalid_payload", "id_mismatch"
 
         username = payload.get("username")
         if not isinstance(username, str) or not username.strip():
-            return self._result(False, "invalid_payload", None, None, "invalid_username")
+            return "invalid_payload", "invalid_username"
         if any(ord(char) < 32 for char in username):
-            return self._result(
-                False, "invalid_payload", None, None, "control_character"
-            )
+            return "invalid_payload", "control_character"
 
         emails = payload.get("emails")
         if not isinstance(emails, list) or not emails:
-            return self._result(False, "invalid_payload", None, None, "invalid_emails")
+            return "invalid_payload", "invalid_emails"
         for email in emails:
-            if not isinstance(email, dict) or not _EMAIL_RE.match(
+            if not isinstance(email, dict) or not _EMAIL_RE.fullmatch(
                 str(email.get("value", ""))
             ):
-                return self._result(False, "invalid_payload", None, None, "invalid_email")
+                return "invalid_payload", "invalid_email"
 
         if not isinstance(payload.get("name"), dict):
-            return self._result(False, "invalid_payload", None, None, "invalid_name")
+            return "invalid_payload", "invalid_name"
 
         owner = self.username_index.get(normalize_username(username))
         if owner and owner != identity_id:
             record = self.records.get(owner)
             if record and record.state != LifecycleState.DELETED:
-                return self._result(
-                    False,
-                    "username_conflict",
-                    None,
-                    None,
-                    "username_already_in_use:{}".format(owner),
-                )
+                return "username_conflict", f"username_already_in_use:{owner}"
         return None
 
     def apply(self, event: Dict[str, Any]) -> TransitionResult:
@@ -132,9 +118,11 @@ class IdentityStateMachine:
             self.seen_event_ids.add(event_id)
 
         if action in ("create", "update"):
-            invalid = self._validate_payload(payload, identity_id)
-            if invalid:
-                return invalid
+            error = self._payload_error(payload, identity_id)
+            if error is not None:
+                outcome, reason = error
+                state = record.state if record else None
+                return self._result(False, outcome, state, state, reason)
 
         if action == "create":
             if record and record.state != LifecycleState.DELETED:

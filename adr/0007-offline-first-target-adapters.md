@@ -7,16 +7,22 @@
 
 The project must be useful before it has access to real IAM accounts. Directly creating and deleting users in a cloud tenant is risky and makes local development difficult.
 
-The current adapters are incomplete and mix payload formatting with execution.
+The original adapter prototypes mixed payload formatting with execution.
 
-## Decision
+## Current offline runner
+
+The runner simulates scenario events locally and writes canonical payloads,
+events, and assertions as JSON. SCIM and Keycloak payload formats and live
+execution are planned. See the [offline artifact reference](../docs/scenario-yaml-v1.md#json-artifacts).
+
+## Decision for target adapters
 
 Target adapters will have two separate responsibilities:
 
 1. translate the canonical model into target payloads;
 2. execute operations against a target when explicitly enabled.
 
-The first implementation will support offline exporters for:
+The design calls for offline target exporters for:
 
 - SCIM 2.0 JSON;
 - Keycloak import JSON.

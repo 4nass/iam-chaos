@@ -5,13 +5,27 @@
 
 ## Context
 
-The current repository is a prototype. A large rewrite would create risk if generation, scenario execution, and live integrations were built at the same time.
+The project started as a prototype. Building generation, scenario execution,
+and live integrations in one rewrite would create risk.
 
 The project needs an incremental path that creates useful value early.
 
+## Current offline implementation
+
+- The canonical identity model uses Python dataclasses. The runner generates
+  identities deterministically and uses a virtual clock for lifecycle events.
+- The [YAML v1 contract](../docs/scenario-yaml-v1.md) supports payload mutations,
+  replay, and out-of-order delivery. The CLI exports JSON and the Python
+  library provides the same offline engine.
+- GitHub Actions runs the test suite and checks the installed package.
+
+Provider-specific exporters, live drivers, target capabilities, and extra
+report formats are planned.
+
 ## Decision
 
-The implementation will follow four milestones.
+The original roadmap defined four milestones. The lists below describe
+the design for each milestone.
 
 ## Milestone 1: Core engine and offline reports
 

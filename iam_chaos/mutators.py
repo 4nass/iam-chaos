@@ -25,6 +25,7 @@ class UnicodeMutator:
     """Apply NFC or NFD to identity text fields."""
 
     name = "unicode_nfc_nfd"
+    parameter_names = frozenset({"form"})
 
     def apply(
         self,
@@ -46,13 +47,15 @@ class UnicodeMutator:
                 value = payload["name"].get(field_name)
                 if isinstance(value, str):
                     payload["name"][field_name] = unicodedata.normalize(form, value)
-        payload["normalized_username"] = normalize_username(payload["username"])
+        if isinstance(payload.get("username"), str):
+            payload["normalized_username"] = normalize_username(payload["username"])
         _mark(payload, self.name + "_" + form.lower())
         return payload
 
 
 class UsernameCollisionMutator:
     name = "username_collision"
+    parameter_names = frozenset({"target_index"})
 
     def apply(
         self,
@@ -77,8 +80,16 @@ class UsernameCollisionMutator:
         return payload
 
 
+def email_count_after_update(index: int, email_count: int) -> int:
+    """Return the size after replacing or appending a single email."""
+    if not 0 <= index <= email_count:
+        raise ValueError(f"expected an email index from 0 to {email_count}")
+    return max(email_count, index + 1)
+
+
 class InvalidEmailMutator:
     name = "invalid_email"
+    parameter_names = frozenset({"index", "value"})
 
     def apply(
         self,
@@ -90,17 +101,20 @@ class InvalidEmailMutator:
         value = str(params.get("value", "invalid-email"))
         email_index = int(params.get("index", 0))
         emails = payload.setdefault("emails", [])
-        while len(emails) <= email_index:
+        email_count = len(emails)
+        if email_count_after_update(email_index, email_count) > email_count:
             emails.append(
                 {"value": value, "primary": False, "verified": False}
             )
-        emails[email_index]["value"] = value
+        else:
+            emails[email_index]["value"] = value
         _mark(payload, self.name)
         return payload
 
 
 class MissingRequiredFieldMutator:
     name = "missing_required_field"
+    parameter_names = frozenset({"field"})
 
     def apply(
         self,

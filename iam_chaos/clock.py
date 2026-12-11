@@ -1,5 +1,6 @@
 """Virtual time utilities for deterministic scenario execution."""
 
+import math
 from dataclasses import dataclass
 from typing import Union
 
@@ -29,8 +30,8 @@ def parse_duration(value: Union[int, float, str]) -> float:
     else:
         raise ValueError("unsupported time value: {}".format(type(value).__name__))
 
-    if seconds < 0:
-        raise ValueError("time values cannot be negative")
+    if not math.isfinite(seconds) or seconds < 0:
+        raise ValueError("time values must be finite and non-negative")
     return seconds
 
 

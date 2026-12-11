@@ -18,6 +18,7 @@ from .model import (
 
 _GIVEN_NAMES = ("Elodie", "Zoe", "Inigo", "Amina", "Noah", "Marius")
 _FAMILY_NAMES = ("Renard", "Muller", "Nunez", "Bernard", "Kovac", "Martin")
+INITIAL_EMAIL_DOMAINS = ("example.test",)
 
 
 def seed_hash(seed: object) -> str:
@@ -69,9 +70,7 @@ def generate_identity(
         _username_part(family_name),
         index,
     )
-    email = "{}@example.test".format(
-        "{}.{}".format(_email_part(given_name), _email_part(family_name))
-    )
+    email_local_part = f"{_email_part(given_name)}.{_email_part(family_name)}"
     identity_id = "usr_{}".format(
         uuid.uuid5(
             uuid.NAMESPACE_URL,
@@ -86,7 +85,10 @@ def generate_identity(
         username=username,
         raw_username=username,
         normalized_username=normalize_username(username),
-        emails=[EmailAttribute(email, primary=True, verified=True)],
+        emails=[
+            EmailAttribute(f"{email_local_part}@{domain}", primary=True, verified=True)
+            for domain in INITIAL_EMAIL_DOMAINS
+        ],
         name=NameAttribute(given_name, family_name),
         active=True,
         lifecycle_state=LifecycleState.ACTIVE,

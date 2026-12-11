@@ -5,7 +5,8 @@
 
 ## Context
 
-The current generator uses shared mutable state and random values from several processes. This makes it difficult to reproduce a failing test.
+The original exporter uses shared mutable state and random values from several
+processes. This makes a failing test harder to reproduce.
 
 An IAM test tool must produce the same identity, event, and schedule when it receives the same scenario, seed, and version.
 
@@ -18,30 +19,34 @@ identity = f(scenario_id, scenario_version, seed, identity_index)
 event = f(scenario_id, scenario_version, seed, identity_id, sequence)
 ~~~
 
-The generator must not depend on process order, global random state, or a shared mutable uniqueness dictionary.
+The scenario generator must produce the same identities regardless of process
+order, global random state, or the order in which identities are generated.
 
 ## Deterministic identifiers
 
-Identity IDs will use a deterministic ULID when time ordering is useful:
+The offline engine uses UUIDv5. An identity ID derives from the effective seed
+and its zero-based index. An original event ID derives from the effective
+seed, step position, and identity index. A replay has a separate ID derived
+from the effective seed, the original's logical sequence, and the identity
+index. Scenarios that share a seed can produce the same identity IDs.
+
+The effective seed comes from the scenario or a run override.
+See the [YAML v1 seed and event fields](../docs/scenario-yaml-v1.md#scenario-fields).
+
+The original decision allowed deterministic ULIDs for future time-sortable
+IDs using these inputs.
 
 - timestamp: fixed epoch plus logical time;
 - entropy: deterministic bytes derived from scenario, seed, and index.
 
-Event IDs will be deterministic and derived from the scenario, identity ID, and event sequence.
-
-If a target does not need time-sortable IDs, UUIDv5 is an acceptable simpler implementation.
-
-The identifier algorithm must be documented and covered by cross-process tests.
-
 ## Seed hash
 
-The raw seed is not required in every report. The engine will compute:
+The offline report includes the effective seed and a hash of its UTF-8 text
+form. Each generated identity keeps the same hash and its own index.
 
 ~~~text
-seed_hash = SHA-256(scenario_id + scenario_version + seed)
+seed_hash = SHA-256(UTF-8(str(effective_seed)))
 ~~~
-
-The report will include the hash and the identity index. This provides provenance without exposing the complete scenario input in every record.
 
 ## Parallel execution
 

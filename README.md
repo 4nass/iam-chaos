@@ -1,6 +1,10 @@
 # IAMChaos
 
-IAMChaos is a Python tool for IAM and CIAM chaos engineering and acceptance testing. It generates deterministic identities, lifecycle events, edge cases, and delivery faults to test synchronization resilience across identity platforms.
+IAMChaos is a Python tool for IAM and CIAM acceptance testing. The offline
+runner generates synthetic identities and simulates lifecycle events, invalid
+payloads, and delivery faults without needing IAM credentials. See the
+[architecture roadmap](adr/0009-phased-implementation-roadmap.md) for planned
+target integrations.
 
 ## Features
 
@@ -11,7 +15,8 @@ IAMChaos is a Python tool for IAM and CIAM chaos engineering and acceptance test
 
 ## Installation
 
-From the repository root, install IAMChaos in a Python virtual environment:
+From the repository root, install IAMChaos in an active Python virtual
+environment. CI uses Python 3.11.
 
 ```bash
 python -m pip install .
@@ -46,31 +51,45 @@ GitHub Actions runs the full suite on pull requests to `main` and on pushes to
 checks the `iam-chaos` command and the `iam_chaos` Python import from outside
 the checkout.
 
-## Usage
+## Run a scenario
 
-Run a deterministic, versioned YAML scenario offline:
+Use the composed scenario to try both validation and execution.
+
+```bash
+iam-chaos validate examples/scenarios/composed-mutations.yaml
+iam-chaos run examples/scenarios/composed-mutations.yaml --output-dir output/composed
+```
+
+The two rejected updates in this example are expected, so all three
+assertions pass. The lifecycle edge-case example shows an intentional mismatch
+caused by delivery order.
 
 ```bash
 iam-chaos run examples/scenarios/iam-lifecycle-edge-cases.yaml --output-dir output/iam-chaos --allow-failures
 ```
 
-The command writes `payloads.json`, `events.json`, and `report.json`. A
-failed expected/actual assertion returns exit code 1; use `--allow-failures`
-for exploratory chaos runs.
+Each run writes `payloads.json`, `events.json`, and `report.json`. The edge-case
+example records one mismatch. `--allow-failures` returns exit code 0 for that
+completed run while keeping the mismatch in the report. See the [YAML v1
+reference](docs/scenario-yaml-v1.md) for the input fields, report fields, and
+exit codes.
 
 ## Python library API
 
-The main user interface is the CLI. The project also exposes a PyPI library
-API for Pytest-based IAM acceptance tests under the public import namespace
-`iam_chaos`:
+The `iam-chaos` distribution also provides the `iam_chaos` Python library.
+This pytest example uses `ScenarioEngine` directly.
 
 ```python
-from iam_chaos.engine import ScenarioEngine
-from iam_chaos.mutators import UnicodeMutator
-```
+from pathlib import Path
 
-The public API is intentionally small at this stage. The engine and its
-mutators are implemented by the offline scenario runner.
+from iam_chaos import ScenarioEngine
+
+
+def test_composed_mutations():
+    scenario = Path("examples/scenarios/composed-mutations.yaml")
+    report = ScenarioEngine().run(scenario)
+    assert report.summary["failed"] == 0, report.assertions
+```
 
 ## Legacy identity exporter
 

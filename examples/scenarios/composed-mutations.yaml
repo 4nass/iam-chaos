@@ -1,0 +1,20 @@
+version: 1
+name: composed-mutations
+seed: 4
+identities:
+  count: 1
+steps:
+  - id: create
+    action: create
+  - id: composed-update
+    at: 500ms
+    action: update
+    mutations:
+      - type: missing_required_field
+        field: username
+      - type: unicode_nfc_nfd
+        params:
+          form: nfd
+      - type: invalid_email
+        value: not-an-email
+      - event_replay

@@ -2,7 +2,10 @@
 
 This directory records the main architecture decisions for IAMChaos.
 
-The project is moving from a generic fake identity generator to an IAM chaos engineering and acceptance test suite. These records explain what we build, why we build it, and what is intentionally out of scope.
+These records explain the design of IAMChaos as an IAM acceptance test suite.
+An accepted ADR records a design choice. The [YAML v1 reference](../docs/scenario-yaml-v1.md)
+describes the current offline runner and report format. The
+[roadmap](0009-phased-implementation-roadmap.md) tracks the broader design.
 
 ## Decision index
 
@@ -17,7 +20,7 @@ The project is moving from a generic fake identity generator to an IAM chaos eng
 | [0007](0007-offline-first-target-adapters.md) | Use offline-first target adapters and safe execution | Accepted |
 | [0008](0008-reporting-and-ci-integration.md) | Produce machine-readable reports and CI-friendly results | Accepted |
 | [0009](0009-phased-implementation-roadmap.md) | Deliver the system in four implementation milestones | Accepted |
-| [0010](0010-public-python-package-boundary.md) | Separate CLI internals from the future public Python library | Accepted |
+| [0010](0010-public-python-package-boundary.md) | Separate CLI internals from the public Python library | Accepted |
 
 ## ADR format
 
