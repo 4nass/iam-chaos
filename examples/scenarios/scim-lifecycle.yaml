@@ -1,0 +1,17 @@
+version: 1
+name: scim-lifecycle
+seed: 42
+identities:
+  count: 1
+steps:
+  - id: create
+    action: create
+  - id: update
+    at: 1s
+    action: update
+  - id: disable
+    at: 2s
+    action: disable
+  - id: delete
+    at: 3s
+    action: delete

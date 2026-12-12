@@ -74,6 +74,13 @@ completed run while keeping the mismatch in the report. See the [YAML v1
 reference](docs/scenario-yaml-v1.md) for the input fields, report fields, and
 exit codes.
 
+## Run a SCIM test lifecycle
+
+`iam-chaos run-scim` executes a synthetic user's create, update, disable, and
+delete operations against a SCIM 2.0 test tenant. The report compares the
+expected state with a separate read after each operation. See the [SCIM test
+guide](docs/scim-recipe.md) and [example scenario](examples/scenarios/scim-lifecycle.yaml).
+
 ## Python library API
 
 The `iam-chaos` distribution also provides the `iam_chaos` Python library.

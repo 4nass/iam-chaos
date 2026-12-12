@@ -1,4 +1,5 @@
 include README.md
 include docs/scenario-yaml-v1.md
+include docs/scim-recipe.md
 recursive-include adr *.md
 recursive-include examples *.yaml
