@@ -9,11 +9,15 @@ The project must be useful before it has access to real IAM accounts. Directly c
 
 The original adapter prototypes mixed payload formatting with execution.
 
-## Current offline runner
+## Current runners
 
 The runner simulates scenario events locally and writes canonical payloads,
-events, and assertions as JSON. SCIM and Keycloak payload formats and live
-execution are planned. See the [offline artifact reference](../docs/scenario-yaml-v1.md#json-artifacts).
+events, and assertions as JSON. See the
+[offline artifact reference](../docs/scenario-yaml-v1.md#json-artifacts).
+
+The first live driver is SCIM 2.0. It runs a synthetic lifecycle against an
+explicit test target and compares state after each write. See the
+[SCIM test guide](../docs/scim-recipe.md) for its scope.
 
 ## Decision for target adapters
 
@@ -27,7 +31,7 @@ The design calls for offline target exporters for:
 - SCIM 2.0 JSON;
 - Keycloak import JSON.
 
-The first live target will be a local Keycloak instance. A generic SCIM HTTP driver will follow.
+A local Keycloak integration can follow the SCIM driver.
 
 Cloud connectors for Microsoft Entra ID, Okta, and AWS Cognito will be added after the offline and local flows are stable.
 

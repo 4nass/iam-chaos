@@ -1,12 +1,16 @@
-"""Command line entry point for YAML-driven offline scenarios."""
+"""Command line entry point for YAML-driven IAM scenarios."""
 
 import argparse
 import json
+import os
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
 from typing import List, Optional
 
 from iam_chaos.engine import ScenarioEngine
 from iam_chaos.reporting import write_artifacts
+from iam_chaos.scim import ScimDriver
 from iam_chaos.spec import ScenarioSpecError, load_scenario, validate_seed
 
 
@@ -20,7 +24,7 @@ def parse_seed(value: str):
 def build_parser() -> argparse.ArgumentParser:
     parser = argparse.ArgumentParser(
         prog="iam-chaos",
-        description="Run deterministic IAM lifecycle scenarios offline",
+        description="Run IAM lifecycle scenarios offline or against a SCIM test service",
     )
     subparsers = parser.add_subparsers(dest="command", required=True)
     validate_parser = subparsers.add_parser(
@@ -48,13 +52,63 @@ def build_parser() -> argparse.ArgumentParser:
         action="store_true",
         help="return zero when expected/actual assertions differ",
     )
+    scim_parser = subparsers.add_parser(
+        "run-scim", help="run a synthetic identity lifecycle against a SCIM test service"
+    )
+    scim_parser.add_argument("scenario", type=Path, help="versioned YAML scenario file")
+    scim_parser.add_argument("--base-url", required=True, help="SCIM base URL for the test tenant")
+    scim_parser.add_argument("--timeout", type=float, default=10.0, help="HTTP timeout in seconds")
+    scim_parser.add_argument(
+        "--output-dir", type=Path, default=Path("output/iam-chaos-scim"),
+        help="directory for report.json",
+    )
     return parser
+
+
+def run_scim(args: argparse.Namespace) -> int:
+    driver = ScimDriver(
+        args.base_url, token=os.environ.get("IAM_CHAOS_SCIM_TOKEN"), timeout=args.timeout
+    )
+    spec = load_scenario(args.scenario)
+    path = args.output_dir / "report.json"
+    report = None
+    try:
+        args.output_dir.mkdir(parents=True, exist_ok=True)
+        if path.is_dir():
+            raise IsADirectoryError(path)
+        with TemporaryDirectory(dir=args.output_dir) as directory:
+            temporary = Path(directory) / "report.json"
+            with temporary.open("w", encoding="utf-8") as handle:
+                report = driver.run(spec)
+                json.dump(report, handle, indent=2, sort_keys=True)
+                handle.write("\n")
+            temporary.replace(path)
+    except OSError as exc:
+        print(f"iam-chaos: SCIM report.json was not updated: {exc}", file=sys.stderr)
+        if report is not None:
+            recovery = {
+                "run_id": report["run_id"],
+                "remaining_resources": report["remaining_resources"],
+            }
+            if report["operations"]:
+                last = report["operations"][-1]
+                if last["action"] == "create" and last["resource_id"] is None:
+                    recovery["unconfirmed_create_external_id"] = last["expected"]["externalId"]
+            print(json.dumps(recovery, sort_keys=True), file=sys.stderr)
+        return 3
+    print(json.dumps(report["summary"], indent=2, sort_keys=True))
+    print(f"report: {path}")
+    if any(operation["error"] for operation in report["operations"]):
+        return 3
+    return 1 if report["summary"]["failed"] else 0
 
 
 def main(argv: Optional[List[str]] = None) -> int:
     parser = build_parser()
     args = parser.parse_args(argv)
     try:
+        if args.command == "run-scim":
+            return run_scim(args)
         spec = load_scenario(args.scenario)
         if args.command == "validate":
             print(f"Valid scenario (YAML v{spec.version}): {spec.name}")

@@ -19,8 +19,10 @@ The project needs an incremental path that creates useful value early.
   library provides the same offline engine.
 - GitHub Actions runs the test suite and checks the installed package.
 
-Provider-specific exporters, live drivers, target capabilities, and extra
-report formats are planned.
+The [SCIM test driver](../docs/scim-recipe.md) runs a synthetic user lifecycle
+and verifies the state after each write. Provider-specific exporters,
+additional live drivers, target capabilities, and extra report formats are
+planned.
 
 ## Decision
 
