@@ -11,6 +11,7 @@ from typing import List, Optional
 from iam_chaos.engine import ScenarioEngine
 from iam_chaos.reporting import write_artifacts
 from iam_chaos.scim import ScimDriver
+from iam_chaos.scim_capabilities import load_scim_capabilities
 from iam_chaos.spec import ScenarioSpecError, load_scenario, validate_seed
 
 
@@ -59,6 +60,9 @@ def build_parser() -> argparse.ArgumentParser:
     scim_parser.add_argument("--base-url", required=True, help="SCIM base URL for the test tenant")
     scim_parser.add_argument("--timeout", type=float, default=10.0, help="HTTP timeout in seconds")
     scim_parser.add_argument(
+        "--capabilities", type=Path, help="YAML target profile for duplicate-create checks"
+    )
+    scim_parser.add_argument(
         "--output-dir", type=Path, default=Path("output/iam-chaos-scim"),
         help="directory for report.json",
     )
@@ -70,6 +74,7 @@ def run_scim(args: argparse.Namespace) -> int:
         args.base_url, token=os.environ.get("IAM_CHAOS_SCIM_TOKEN"), timeout=args.timeout
     )
     spec = load_scenario(args.scenario)
+    capabilities = load_scim_capabilities(args.capabilities) if args.capabilities else None
     path = args.output_dir / "report.json"
     report = None
     try:
@@ -79,7 +84,7 @@ def run_scim(args: argparse.Namespace) -> int:
         with TemporaryDirectory(dir=args.output_dir) as directory:
             temporary = Path(directory) / "report.json"
             with temporary.open("w", encoding="utf-8") as handle:
-                report = driver.run(spec)
+                report = driver.run(spec, capabilities=capabilities)
                 json.dump(report, handle, indent=2, sort_keys=True)
                 handle.write("\n")
             temporary.replace(path)
@@ -92,7 +97,17 @@ def run_scim(args: argparse.Namespace) -> int:
             }
             if report["operations"]:
                 last = report["operations"][-1]
-                if last["action"] == "create" and last["resource_id"] is None:
+                unresolved_create = last["action"] == "create" and last["resource_id"] is None
+                unresolved_duplicate = (
+                    last["action"] == "duplicate_create"
+                    and last["write_attempted"]
+                    and (
+                        last["write_status"] is None
+                        or last["matching_users"] != 1
+                        or last["actual_outcome"] in {"created", "not_verified"}
+                    )
+                )
+                if unresolved_create or unresolved_duplicate:
                     recovery["unconfirmed_create_external_id"] = last["expected"]["externalId"]
             print(json.dumps(recovery, sort_keys=True), file=sys.stderr)
         return 3

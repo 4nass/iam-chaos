@@ -3,7 +3,7 @@
 import os
 from dataclasses import dataclass, field, fields
 from pathlib import Path
-from typing import AbstractSet, Any, Dict, List, Mapping, Optional, Union
+from typing import AbstractSet, Any, Callable, Dict, List, Mapping, Optional, TypeVar, Union
 
 from .clock import parse_duration
 from .generator import INITIAL_EMAIL_DOMAINS
@@ -12,6 +12,7 @@ from .mutators import DELIVERY_MUTATIONS, PAYLOAD_MUTATORS, email_count_after_up
 
 
 SUPPORTED_VERSION = 1
+_T = TypeVar("_T")
 _REMOVABLE_FIELDS = (
     {item.name for item in fields(CanonicalIdentity)} - {"metadata"}
 ) | {f"name.{item.name}" for item in fields(NameAttribute)}
@@ -324,13 +325,17 @@ def load_scenario(source: Union[str, Path, Mapping[str, Any]]) -> ScenarioSpec:
 
 
 def _load_scenario_file(path: Path) -> ScenarioSpec:
+    return _load_yaml_file(path, "scenario", ScenarioSpec.from_dict)
+
+
+def _load_yaml_file(path: Path, label: str, parse: Callable[[Any], _T]) -> _T:
     try:
         text = path.read_text(encoding="utf-8")
     except (OSError, UnicodeError) as exc:
         reason = exc.strerror if isinstance(exc, OSError) else str(exc)
-        raise ScenarioSpecError(f"{path}: cannot read scenario ({reason})") from exc
+        raise ScenarioSpecError(f"{path}: cannot read {label} ({reason})") from exc
     try:
-        return ScenarioSpec.from_dict(_load_yaml(text))
+        return parse(_load_yaml(text))
     except ScenarioSpecError as exc:
         raise ScenarioSpecError(f"{path}: {exc}") from exc
 

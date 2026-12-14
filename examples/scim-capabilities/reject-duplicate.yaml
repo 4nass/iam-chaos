@@ -1,0 +1,4 @@
+version: 1
+name: scim-uniqueness
+duplicate_create:
+  conflict: [409]

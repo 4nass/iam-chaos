@@ -81,6 +81,12 @@ delete operations against a SCIM 2.0 test tenant. The report compares the
 expected state with a separate read after each operation. See the [SCIM test
 guide](docs/scim-recipe.md) and [example scenario](examples/scenarios/scim-lifecycle.yaml).
 
+Use `--capabilities` to add a duplicate-create check. The
+[target profile](docs/scim-recipe.md#check-duplicate-create-with-a-target-profile)
+declares which responses count as an acceptable outcome. The driver verifies
+that a single user matches the synthetic username and keeps its original
+state and ID.
+
 ## Python library API
 
 The `iam-chaos` distribution also provides the `iam_chaos` Python library.
